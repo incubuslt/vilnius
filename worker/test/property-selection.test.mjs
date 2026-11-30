@@ -234,15 +234,15 @@ test("Smolensko booking notifications include the itemized price estimate", asyn
   const directBookingDiscountTotal = roundCurrency(
     baseTotal * pricingConfig.discountPercent / 100
   );
-  const discountedTotal = baseTotal - directBookingDiscountTotal;
+  const beforeAdditionalDiscount = baseTotal - directBookingDiscountTotal;
+  const additionalDiscountTotal = roundCurrency(
+    beforeAdditionalDiscount * pricingConfig.additionalDiscountPercent / 100
+  );
+  const discountedTotal = beforeAdditionalDiscount - additionalDiscountTotal;
   const oneNightSurchargeTotal = roundCurrency(
     discountedTotal * pricingConfig.oneNightSurchargePercent / 100
   );
-  const subtotal = roundCurrency(discountedTotal + oneNightSurchargeTotal);
-  const additionalDiscountTotal = roundCurrency(
-    subtotal * pricingConfig.additionalDiscountPercent / 100
-  );
-  const total = roundCurrency(subtotal - additionalDiscountTotal);
+  const total = roundCurrency(discountedTotal + oneNightSurchargeTotal);
   const booking = {
     propertyId: "smolensko-35",
     name: "Test Guest",
@@ -273,12 +273,8 @@ test("Smolensko booking notifications include the itemized price estimate", asyn
   assert.equal(response.status, 200, await response.clone().text());
   assert.match(telegramMessage, /\n\nPrice estimate \(1 night · 1 guest\):/);
   assert.match(telegramMessage, /Booking\.com base rate \(1 guest\): €100/);
-  if (directBookingDiscountTotal > 0) {
-    assert.match(
-      telegramMessage,
-      new RegExp(`Direct booking discount \\(${pricingConfig.discountPercent}%\\): −`)
-    );
-  }
+  assert.match(telegramMessage, /Direct booking discount: −/);
+  assert.doesNotMatch(telegramMessage, /additional discount/i);
   if (oneNightSurchargeTotal > 0) {
     assert.match(
       telegramMessage,

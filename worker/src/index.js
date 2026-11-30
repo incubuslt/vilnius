@@ -310,20 +310,23 @@ function validatePriceEstimate(estimate, nights, guests) {
     return false;
   }
 
-  const expectedTotal = Math.round((
-    estimate.baseTotal +
+  const expectedPreAdditionalDiscount = estimate.baseTotal +
     estimate.extraGuestTotal -
-    estimate.directBookingDiscountTotal -
+    estimate.directBookingDiscountTotal;
+  const expectedHiddenDiscount = Math.round((
+    expectedPreAdditionalDiscount * pricingConfig.additionalDiscountPercent / 100 +
+    Number.EPSILON
+  ) * 100) / 100;
+  const hiddenDiscountTolerance = nights / 100;
+  const expectedTotal = Math.round((
+    expectedPreAdditionalDiscount -
+    estimate.additionalDiscountTotal -
     estimate.weeklyDiscountTotal +
     estimate.oneNightSurchargeTotal +
     Number.EPSILON
   ) * 100) / 100;
-  const expectedHiddenDiscount = Math.round((
-    expectedTotal * pricingConfig.additionalDiscountPercent / 100 +
-    Number.EPSILON
-  ) * 100) / 100;
-  return Math.abs(estimate.additionalDiscountTotal - expectedHiddenDiscount) < 0.011 &&
-    Math.abs(estimate.total - (expectedTotal - estimate.additionalDiscountTotal)) < 0.011;
+  return Math.abs(estimate.additionalDiscountTotal - expectedHiddenDiscount) <= hiddenDiscountTolerance &&
+    Math.abs(estimate.total - expectedTotal) < 0.011;
 }
 
 function formatEstimateCurrency(value) {
@@ -347,9 +350,11 @@ function formatPriceEstimateLines(estimate) {
       `Extra guests (${extraGuests} × ${formatEstimateCurrency(pricingConfig.additionalGuestPerNightEUR)} × ${estimate.nights} night${estimate.nights === 1 ? "" : "s"}): +${formatEstimateCurrency(estimate.extraGuestTotal)}`
     );
   }
-  if (estimate.directBookingDiscountTotal > 0) {
+  const combinedDirectBookingDiscount =
+    estimate.directBookingDiscountTotal + estimate.additionalDiscountTotal;
+  if (combinedDirectBookingDiscount > 0) {
     lines.push(
-      `Direct booking discount (${pricingConfig.discountPercent}%): −${formatEstimateCurrency(estimate.directBookingDiscountTotal)}`
+      `Direct booking discount: −${formatEstimateCurrency(combinedDirectBookingDiscount)}`
     );
   }
   if (estimate.weeklyDiscountTotal > 0) {

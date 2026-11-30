@@ -87,8 +87,8 @@ Edit [`src/pricing-config.json`](./src/pricing-config.json) to set Smolensko
 - `discountPercent`: percentage discount applied to the nightly price after
   additional-guest fees.
 - `additionalDiscountPercent`: extra percentage discount applied to the stay
-  estimate total after weekly discounts and one-night surcharges. It lowers
-  the final total without appearing as a separate line in the price details.
+  to each nightly rate after the standard discount. It is included in the
+  displayed direct-booking discount amount, not shown as a separate line.
 - `weeklyDiscountPercent`: percentage discount applied to the stay total when
   the stay is at least `weeklyDiscountMinimumNights` nights.
 - `weeklyDiscountMinimumNights`: minimum stay length for the weekly discount

@@ -161,7 +161,7 @@ function roundCurrency(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-function getNightlyPrice(basePrice, guestCount) {
+function getNightlyPriceBeforeAdditionalDiscount(basePrice, guestCount) {
   if (!state.pricingConfig) return basePrice;
   const extraGuests = Math.max(0, guestCount - state.pricingConfig.baseGuests);
   const priceWithGuestFees =
@@ -171,58 +171,73 @@ function getNightlyPrice(basePrice, guestCount) {
   );
 }
 
+function getNightlyPrice(basePrice, guestCount) {
+  const priceBeforeAdditionalDiscount =
+    getNightlyPriceBeforeAdditionalDiscount(basePrice, guestCount);
+  return roundCurrency(
+    priceBeforeAdditionalDiscount *
+    (1 - state.pricingConfig.additionalDiscountPercent / 100)
+  );
+}
+
 function calculateStayPrice(checkin, checkout, guestCount) {
   if (!state.prices || !state.pricingConfig || !checkin || !checkout) return null;
 
   const cursor = parseDateKey(checkin);
   const end = parseDateKey(checkout);
   let baseTotal = 0;
-  let discountedNightlyTotal = 0;
+  let preAdditionalDiscountTotal = 0;
+  let finalNightlyTotal = 0;
+  let additionalDiscountTotal = 0;
   let nights = 0;
   const extraGuests = Math.max(0, guestCount - state.pricingConfig.baseGuests);
   while (cursor < end) {
     const basePrice = state.prices[toDateKey(cursor)];
     if (!Number.isFinite(basePrice) || basePrice <= 0) return null;
     baseTotal += basePrice;
-    discountedNightlyTotal += getNightlyPrice(basePrice, guestCount);
+    const priceBeforeAdditionalDiscount =
+      getNightlyPriceBeforeAdditionalDiscount(basePrice, guestCount);
+    const nightlyPrice = getNightlyPrice(basePrice, guestCount);
+    preAdditionalDiscountTotal += priceBeforeAdditionalDiscount;
+    finalNightlyTotal += nightlyPrice;
+    additionalDiscountTotal += roundCurrency(
+      priceBeforeAdditionalDiscount - nightlyPrice
+    );
     nights += 1;
     cursor.setDate(cursor.getDate() + 1);
   }
 
+  const roundedBaseTotal = roundCurrency(baseTotal);
   const extraGuestTotal = roundCurrency(
     extraGuests * state.pricingConfig.additionalGuestPerNightEUR * nights
   );
   const standardDiscountTotal = roundCurrency(
-    baseTotal + extraGuestTotal - discountedNightlyTotal
+    roundedBaseTotal + extraGuestTotal - preAdditionalDiscountTotal
   );
   let weeklyDiscountTotal = 0;
   let oneNightSurchargeTotal = 0;
   if (nights === 1) {
     oneNightSurchargeTotal = roundCurrency(
-      discountedNightlyTotal * state.pricingConfig.oneNightSurchargePercent / 100
+      finalNightlyTotal * state.pricingConfig.oneNightSurchargePercent / 100
     );
   } else if (nights >= state.pricingConfig.weeklyDiscountMinimumNights) {
     weeklyDiscountTotal = roundCurrency(
-      discountedNightlyTotal * state.pricingConfig.weeklyDiscountPercent / 100
+      finalNightlyTotal * state.pricingConfig.weeklyDiscountPercent / 100
     );
   }
 
-  const subtotal = roundCurrency(
-    discountedNightlyTotal - weeklyDiscountTotal + oneNightSurchargeTotal
+  const total = roundCurrency(
+    finalNightlyTotal - weeklyDiscountTotal + oneNightSurchargeTotal
   );
-  const additionalDiscountTotal = roundCurrency(
-    subtotal * state.pricingConfig.additionalDiscountPercent / 100
-  );
-  const total = roundCurrency(subtotal - additionalDiscountTotal);
   return {
     nights,
     extraGuests,
-    baseTotal: roundCurrency(baseTotal),
+    baseTotal: roundedBaseTotal,
     extraGuestTotal,
     standardDiscountTotal,
     weeklyDiscountTotal,
     oneNightSurchargeTotal,
-    additionalDiscountTotal,
+    additionalDiscountTotal: roundCurrency(additionalDiscountTotal),
     total
   };
 }
@@ -461,10 +476,12 @@ function renderPriceSummary() {
       prefix: "+"
     });
   }
-  if (estimate.standardDiscountTotal > 0) {
+  const combinedDirectBookingDiscount =
+    estimate.standardDiscountTotal + estimate.additionalDiscountTotal;
+  if (combinedDirectBookingDiscount > 0) {
     rows.push({
-      label: `Direct booking discount (${state.pricingConfig.discountPercent}%)`,
-      amount: estimate.standardDiscountTotal,
+      label: "Direct booking discount",
+      amount: roundCurrency(combinedDirectBookingDiscount),
       prefix: "−"
     });
   }
