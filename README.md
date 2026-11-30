@@ -34,6 +34,7 @@ explicitly approved for that change.
 ## Frontend behavior
 
 - The calendar merges unavailable nights from both feeds through `/api/calendar`.
+  - A date that starts an unavailable booking is blocked for check-in, but it can still be selected as check-out after 15:00 because the checkout day is not counted as a stay night.
 - Smolensko 35 displays Booking.com nightly rates based on one guest, adjusts
   for guest count, and shows an estimate for the selected stay. Guest fees,
   discounts, and surcharges are configured in

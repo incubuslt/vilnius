@@ -90,6 +90,45 @@ test("calendar requests use only the selected property's two feeds", async (t) =
   assert.ok(requestedUrls.every((url) => url.includes("kavoliuko.ics")));
 });
 
+test("a blocked first night can be used as checkout but not check-in", async (t) => {
+  await withMockedFetch(t, async (input, init) => {
+    const url = new URL(input);
+    if (url.hostname === "api.telegram.org") {
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    return new Response(makeCalendar("20990110", "20990112"));
+  });
+
+  const baseBooking = {
+    propertyId: "smolensko-35",
+    name: "Test Guest",
+    email: "guest@example.com",
+    phone: "+37060000000",
+    adults: 1,
+    children: 0,
+    message: "",
+    website: ""
+  };
+
+  const blockedCheckin = await worker.fetch(
+    makeRequest("/api/booking", {
+      method: "POST",
+      body: { ...baseBooking, checkin: "2099-01-10", checkout: "2099-01-11" }
+    }),
+    makeEnv()
+  );
+  assert.equal(blockedCheckin.status, 409);
+
+  const blockedCheckout = await worker.fetch(
+    makeRequest("/api/booking", {
+      method: "POST",
+      body: { ...baseBooking, checkin: "2099-01-09", checkout: "2099-01-10" }
+    }),
+    makeEnv()
+  );
+  assert.equal(blockedCheckout.status, 200, await blockedCheckout.clone().text());
+});
+
 test("price requests return only available positive nightly rates for Smolensko", async (t) => {
   const requests = [];
   await withMockedFetch(t, async (input, init) => {

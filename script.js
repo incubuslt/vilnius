@@ -345,7 +345,15 @@ function renderCalendar() {
     const unknown = !unavailable;
     const startsNewSelection = !state.checkin || Boolean(state.checkout) || key <= state.checkin;
     const checkoutOnly = key === bookingWindow.lastDateKey && startsNewSelection;
-    const disabled = past || booked || unknown || outsideWindow || checkoutOnly;
+    const blockedCheckoutAvailable = Boolean(
+      unavailable &&
+      state.checkin &&
+      !state.checkout &&
+      key > state.checkin &&
+      !rangeHasUnavailableNight(state.checkin, key, unavailable)
+    );
+    const disabled = past || unknown || outsideWindow || checkoutOnly ||
+      (booked && !blockedCheckoutAvailable);
     const basePrice = state.prices && state.prices[key];
     const price = Number.isFinite(basePrice) && state.pricingConfig
       ? getNightlyPrice(basePrice, getGuestCount())
@@ -360,8 +368,10 @@ function renderCalendar() {
     if (selected) classes.push("selected");
     else if (inRange) classes.push("in-range");
     if (unknown && !past) classes.push("unknown");
-    const availabilityLabel = booked
-      ? "booked"
+    const availabilityLabel = booked && blockedCheckoutAvailable
+      ? "blocked night — available for check-out"
+      : booked
+        ? "booked"
       : past
         ? "past"
         : outsideWindow
@@ -480,12 +490,13 @@ function renderPriceSummary() {
 function selectDate(dateKey) {
   const unavailable = state.unavailableDates;
   const bookingWindow = getBookingWindow();
-  if (!unavailable || unavailable.has(dateKey) || isPast(dateKey) || dateKey > bookingWindow.lastDateKey) return;
+  if (!unavailable || isPast(dateKey) || dateKey > bookingWindow.lastDateKey) return;
 
   const startsNewSelection = !state.checkin || Boolean(state.checkout) || dateKey <= state.checkin;
   if (startsNewSelection && dateKey > bookingWindow.lastCheckinKey) return;
 
   if (startsNewSelection) {
+    if (unavailable.has(dateKey)) return;
     state.checkin = dateKey;
     state.checkout = "";
   } else {
@@ -714,7 +725,10 @@ for (const input of [elements.checkinInput, elements.checkoutInput]) {
       input.value = "";
       return;
     }
-    if (input.value && (unavailable.has(input.value) || isPast(input.value))) {
+    if (input.value && (
+      isPast(input.value) ||
+      (input === elements.checkinInput && unavailable.has(input.value))
+    )) {
       showFormMessage("That date is unavailable. Please choose a green date from the calendar.", true);
       input.value = "";
       return;
