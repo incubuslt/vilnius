@@ -66,7 +66,7 @@ async function loadPrices(propertyId, requestId) {
   try {
     const url = new URL(pricesApiUrl);
     url.searchParams.set("propertyId", propertyId);
-    url.searchParams.set("v", "3");
+    url.searchParams.set("v", "4");
     const response = await fetch(url, { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Price service returned HTTP ${response.status}`);
     const result = await response.json();
@@ -105,6 +105,9 @@ function isValidPricingConfig(config) {
     Number.isInteger(config.baseGuests) &&
     config.baseGuests >= 1 &&
     config.baseGuests <= 4 &&
+    Number.isFinite(config.bookingRateAdjustmentPercent) &&
+    config.bookingRateAdjustmentPercent >= 0 &&
+    config.bookingRateAdjustmentPercent <= 100 &&
     Number.isFinite(config.additionalGuestPerNightEUR) &&
     config.additionalGuestPerNightEUR >= 0 &&
     Number.isFinite(config.discountPercent) &&

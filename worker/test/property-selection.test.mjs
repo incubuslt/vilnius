@@ -165,6 +165,10 @@ test("price requests return only available positive nightly rates for Smolensko"
   assert.equal(body.propertyId, "smolensko-35");
   assert.equal(body.pricingSupported, true);
   assert.deepEqual(body.pricingConfig, pricingConfig);
+  const adjustedStartPrice = Math.round((
+    94 * (1 - pricingConfig.bookingRateAdjustmentPercent / 100) +
+    Number.EPSILON
+  ) * 100) / 100;
   assert.ok(requests.length >= 2 && requests.length <= 3);
   assert.ok(requests.every(({ url, payload, amountOfDays }) =>
     payload.variables.input.searchConfig.nbAdults === 1 &&
@@ -173,7 +177,7 @@ test("price requests return only available positive nightly rates for Smolensko"
     amountOfDays <= 61
   ));
   for (const { startDate } of requests) {
-    assert.equal(body.prices[startDate], 94);
+    assert.equal(body.prices[startDate], adjustedStartPrice);
     const nextDate = new Date(`${startDate}T00:00:00Z`);
     nextDate.setUTCDate(nextDate.getUTCDate() + 1);
     assert.equal(body.prices[nextDate.toISOString().slice(0, 10)], undefined);

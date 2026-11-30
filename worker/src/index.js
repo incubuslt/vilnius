@@ -255,7 +255,12 @@ async function getBookingPrices(propertyId) {
       }
 
       const price = parseBookingPrice(day.avgPriceFormatted);
-      if (price !== null) prices[day.checkin] = price;
+      if (price !== null) {
+        prices[day.checkin] = Math.round((
+          price * (1 - pricingConfig.bookingRateAdjustmentPercent / 100) +
+          Number.EPSILON
+        ) * 100) / 100;
+      }
     }
 
     cursor.setUTCDate(cursor.getUTCDate() + amountOfDays);
@@ -268,6 +273,9 @@ function validatePricingConfig(config) {
   return Number.isInteger(config.baseGuests) &&
     config.baseGuests >= 1 &&
     config.baseGuests <= 4 &&
+    Number.isFinite(config.bookingRateAdjustmentPercent) &&
+    config.bookingRateAdjustmentPercent >= 0 &&
+    config.bookingRateAdjustmentPercent <= 100 &&
     Number.isFinite(config.additionalGuestPerNightEUR) &&
     config.additionalGuestPerNightEUR >= 0 &&
     Number.isFinite(config.discountPercent) &&

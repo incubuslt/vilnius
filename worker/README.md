@@ -82,10 +82,15 @@ Edit [`src/pricing-config.json`](./src/pricing-config.json) to set Smolensko
 35's calculation rules, then deploy the Worker:
 
 - `baseGuests`: guests covered by the Booking.com base price (currently one).
+- `bookingRateAdjustmentPercent`: reduction applied to Booking.com calendar
+  rates before display, calibrated so the Dec 21–23 two-night rate changes from
+  €184 to €154. This fixed adjustment applies to all dates and may not reflect
+  Booking.com's date-specific promotions.
 - `additionalGuestPerNightEUR`: added per guest above `baseGuests`, per night
   (currently €5; children count as guests too).
 - `discountPercent`: percentage discount applied to the nightly price after
-  additional-guest fees.
+  additional-guest fees (currently zero because the adjusted base already
+  reflects the Booking.com rate).
 - `additionalDiscountPercent`: extra percentage discount applied to the stay
   to each nightly rate after the standard discount. It is included in the
   displayed direct-booking discount amount, not shown as a separate line.

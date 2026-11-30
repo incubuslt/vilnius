@@ -1,7 +1,8 @@
 {
   "baseGuests": 1,
   "additionalGuestPerNightEUR": 5,
-  "discountPercent": 15,
+  "bookingRateAdjustmentPercent": 16.30434782608696,
+  "discountPercent": 0,
   "additionalDiscountPercent": 2,
   "weeklyDiscountPercent": 10,
   "weeklyDiscountMinimumNights": 6,
