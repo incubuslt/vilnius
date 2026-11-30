@@ -10,7 +10,7 @@
     "oneNightSurchargePercent": 15
   },
   "kavoliuko-14": {
-    "baseGuests": 2,
+    "baseGuests": 1,
     "additionalGuestPerNightEUR": 5,
     "bookingRateAdjustmentPercent": 16.30434782608696,
     "discountPercent": 0,
