@@ -78,13 +78,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .day.booked { color: #963c3c; background: var(--red-soft); text-decoration: line-through; cursor: not-allowed; }
 .day.booked.checkout-available {
   color: var(--ink);
-  background: linear-gradient(90deg, var(--available-day) 66.666%, var(--red-soft) 66.666%);
+  background: linear-gradient(90deg, #a8e6b9 66.666%, #ffc9c3 66.666%);
   text-decoration: none;
   cursor: pointer;
 }
 .day.booked.checkout-available:hover {
   box-shadow: inset 0 0 0 2px var(--green);
-  background: linear-gradient(90deg, #bfe9d5 66.666%, #f5d8d8 66.666%);
+  background: linear-gradient(90deg, #a8e6b9 66.666%, #ffc9c3 66.666%);
 }
 .day.selected .day-price { color: white; }
 .day.past, .day.outside, .day.unknown, .day.outside-window { color: #a7afaa; background: #f2f3f1; cursor: not-allowed; }
