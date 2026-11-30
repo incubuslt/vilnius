@@ -3,7 +3,7 @@
   "additionalGuestPerNightEUR": 5,
   "bookingRateAdjustmentPercent": 16.30434782608696,
   "discountPercent": 0,
-  "additionalDiscountPercent": 2,
+  "additionalDiscountPercent": 15,
   "weeklyDiscountPercent": 10,
   "weeklyDiscountMinimumNights": 6,
   "oneNightSurchargePercent": 15
