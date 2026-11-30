@@ -363,6 +363,7 @@ function renderCalendar() {
       : "";
     const classes = ["day"];
     if (booked) classes.push("booked");
+    if (booked && blockedCheckoutAvailable) classes.push("checkout-available");
     if (past) classes.push("past");
     if (outsideWindow || checkoutOnly) classes.push("outside-window");
     if (selected) classes.push("selected");
