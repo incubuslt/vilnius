@@ -1,4 +1,4 @@
-import pricingConfig from "./pricing-config.json";
+import pricingConfigs from "./pricing-config.json";
 
 const PROPERTIES = Object.freeze({
   "smolensko-35": Object.freeze({
@@ -13,15 +13,22 @@ const PROPERTIES = Object.freeze({
   })
 });
 
-const BOOKING_PRICE_SOURCE = Object.freeze({
-  hotelId: 17547944,
-  blockId: "1754794401_447018270_3_0_0",
-  pagename: "minutes-to-center",
-  destinationId: "-2620663"
+const BOOKING_PRICE_SOURCES = Object.freeze({
+  "smolensko-35": Object.freeze({
+    hotelId: 17547944,
+    blockId: "1754794401_447018270_3_0_0",
+    pagename: "minutes-to-center",
+    destinationId: "-2620663"
+  }),
+  "kavoliuko-14": Object.freeze({
+    hotelId: 11041395,
+    pagename: "kavoliuko-14",
+    destinationId: "-2620663"
+  })
 });
 const BOOKING_PRICE_QUERY_HASH = "5db8c67304471b7e3544df89121e647ba91a78f871ece6a60872965400d27df8";
 const BOOKING_PRICE_DAYS_PER_REQUEST = 61;
-const PRICING_SUPPORTED_PROPERTY = "smolensko-35";
+const PRICING_CONFIGS = pricingConfigs;
 
 const ALLOWED_ORIGINS = new Set([
   "https://antanas-sukevicius.github.io",
@@ -181,8 +188,9 @@ function parseBookingPrice(value) {
 }
 
 async function getBookingPrices(propertyId) {
-  const source = propertyId === PRICING_SUPPORTED_PROPERTY ? BOOKING_PRICE_SOURCE : null;
-  if (!source) return {};
+  const source = BOOKING_PRICE_SOURCES[propertyId];
+  const pricingConfig = PRICING_CONFIGS[propertyId];
+  if (!source || !pricingConfig) return {};
 
   const { start, end, startDate, endDate } = getPriceDateRange();
   const prices = {};
@@ -201,9 +209,11 @@ async function getBookingPrices(propertyId) {
     url.searchParams.set("group_adults", String(pricingConfig.baseGuests));
     url.searchParams.set("no_rooms", "1");
     url.searchParams.set("group_children", "0");
-    url.searchParams.set("all_sr_blocks", source.blockId);
-    url.searchParams.set("highlighted_blocks", source.blockId);
-    url.searchParams.set("matching_block_id", source.blockId);
+    if (source.blockId) {
+      url.searchParams.set("all_sr_blocks", source.blockId);
+      url.searchParams.set("highlighted_blocks", source.blockId);
+      url.searchParams.set("matching_block_id", source.blockId);
+    }
     url.searchParams.set("checkin", chunkStart);
     url.searchParams.set("checkout", nextDay.toISOString().slice(0, 10));
     url.searchParams.set("lang", "en-gb");
@@ -297,7 +307,7 @@ function cleanField(value, maxLength) {
   return value.trim().replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, maxLength);
 }
 
-function validatePriceEstimate(estimate, nights, guests) {
+function validatePriceEstimate(estimate, nights, guests, pricingConfig) {
   if (!estimate || typeof estimate !== "object" || Array.isArray(estimate) ||
       estimate.nights !== nights || estimate.guests !== guests) {
     return false;
@@ -346,7 +356,7 @@ function formatEstimateCurrency(value) {
   }).format(value);
 }
 
-function formatPriceEstimateLines(estimate) {
+function formatPriceEstimateLines(estimate, pricingConfig) {
   const extraGuests = Math.max(0, estimate.guests - pricingConfig.baseGuests);
   const lines = [
     `Price estimate (${estimate.nights} night${estimate.nights === 1 ? "" : "s"} · ${estimate.guests} guest${estimate.guests === 1 ? "" : "s"}):`,
@@ -452,6 +462,7 @@ async function submitBooking(request, env, origin) {
     return bookingResponse({ error: "Please choose a valid apartment." }, 400, origin);
   }
   const property = PROPERTIES[propertyId];
+  const pricingConfig = PRICING_CONFIGS[propertyId];
 
   const name = typeof booking.name === "string" ? cleanField(booking.name, 100) : "";
   const email = typeof booking.email === "string" ? cleanField(booking.email, 254) : "";
@@ -483,8 +494,8 @@ async function submitBooking(request, env, origin) {
     booking.priceEstimate !== null;
   const priceEstimate = hasPriceEstimate ? booking.priceEstimate : null;
   if (hasPriceEstimate && (
-    propertyId !== PRICING_SUPPORTED_PROPERTY ||
-    !validatePriceEstimate(priceEstimate, nights, adults + children)
+    !pricingConfig ||
+    !validatePriceEstimate(priceEstimate, nights, adults + children, pricingConfig)
   )) {
     return bookingResponse({ error: "The price estimate is invalid. Please refresh the page and try again." }, 400, origin);
   }
@@ -517,7 +528,7 @@ async function submitBooking(request, env, origin) {
     `Children: ${children}`,
     `Total guests: ${adults + children}`,
     `Message: ${message || "(none)"}`,
-    ...(priceEstimate ? ["", ...formatPriceEstimateLines(priceEstimate)] : [])
+    ...(priceEstimate ? ["", ...formatPriceEstimateLines(priceEstimate, pricingConfig)] : [])
   ].join("\n");
 
   try {
@@ -574,16 +585,17 @@ export default {
 
     if (url.pathname === "/api/prices") {
       try {
-        if (propertyId === PRICING_SUPPORTED_PROPERTY && !validatePricingConfig(pricingConfig)) {
+        const pricingConfig = PRICING_CONFIGS[propertyId] || null;
+        if (pricingConfig && !validatePricingConfig(pricingConfig)) {
           throw new Error("Pricing configuration is invalid");
         }
         const prices = await getBookingPrices(propertyId);
-        const pricingSupported = propertyId === PRICING_SUPPORTED_PROPERTY;
+        const pricingSupported = Boolean(pricingConfig);
         return jsonResponse({
           propertyId,
           pricingSupported,
           prices,
-          pricingConfig: pricingSupported ? pricingConfig : null,
+          pricingConfig,
           updatedAt: new Date().toISOString()
         }, 200, origin);
       } catch (error) {

@@ -1,10 +1,22 @@
 {
-  "baseGuests": 1,
-  "additionalGuestPerNightEUR": 5,
-  "bookingRateAdjustmentPercent": 16.30434782608696,
-  "discountPercent": 0,
-  "additionalDiscountPercent": 20,
-  "weeklyDiscountPercent": 10,
-  "weeklyDiscountMinimumNights": 6,
-  "oneNightSurchargePercent": 15
+  "smolensko-35": {
+    "baseGuests": 1,
+    "additionalGuestPerNightEUR": 5,
+    "bookingRateAdjustmentPercent": 16.30434782608696,
+    "discountPercent": 0,
+    "additionalDiscountPercent": 20,
+    "weeklyDiscountPercent": 10,
+    "weeklyDiscountMinimumNights": 6,
+    "oneNightSurchargePercent": 15
+  },
+  "kavoliuko-14": {
+    "baseGuests": 2,
+    "additionalGuestPerNightEUR": 5,
+    "bookingRateAdjustmentPercent": 16.30434782608696,
+    "discountPercent": 0,
+    "additionalDiscountPercent": 20,
+    "weeklyDiscountPercent": 10,
+    "weeklyDiscountMinimumNights": 6,
+    "oneNightSurchargePercent": 15
+  }
 }

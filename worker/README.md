@@ -67,32 +67,33 @@ error rather than assuming dates are available.
 
 ### `GET /api/prices`
 
-Accepts `propertyId=smolensko-35` or `propertyId=kavoliuko-14`. Smolensko 35
-returns available Booking.com nightly prices in EUR for one guest for the
-current month and next three months. The response includes `propertyId`,
-`pricingSupported`, base `prices` (keyed by `YYYY-MM-DD`), `pricingConfig`, and
-`updatedAt`. Kavoliuko 14 returns an empty price map because it has no
-configured Booking.com rate source. The Worker requests Booking.com in date
-chunks of at most 61 days; upstream errors return an error response and do not
-affect calendar availability.
+Accepts `propertyId=smolensko-35` or `propertyId=kavoliuko-14`. Both properties
+return available Booking.com nightly prices in EUR for their configured base
+guest count for the current month and next three months. The response includes
+`propertyId`, `pricingSupported`, adjusted `prices` (keyed by `YYYY-MM-DD`),
+the selected property's `pricingConfig`, and `updatedAt`. Smolensko 35 rates
+use one base guest; Kavoliuko 14 rates use two. The Worker requests Booking.com
+in date chunks of at most 61 days; upstream errors return an error response and
+do not affect calendar availability.
 
 ### Pricing configuration
 
-Edit [`src/pricing-config.json`](./src/pricing-config.json) to set Smolensko
-35's calculation rules, then deploy the Worker:
+Edit the property's entry in [`src/pricing-config.json`](./src/pricing-config.json)
+to set its calculation rules, then deploy the Worker:
 
 - `baseGuests`: guests covered by the Booking.com base price (currently one).
 - `bookingRateAdjustmentPercent`: reduction applied to Booking.com calendar
-  rates before display, calibrated so the Dec 21–23 two-night rate changes from
-  €184 to €154. This fixed adjustment applies to all dates and may not reflect
-  Booking.com's date-specific promotions.
+  rates before display. The current adjustment is calibrated so Smolensko 35's
+  Dec 21–23 two-night rate changes from €184 to €154. This fixed adjustment
+  applies to all dates and may not reflect Booking.com's date-specific
+  promotions.
 - `additionalGuestPerNightEUR`: added per guest above `baseGuests`, per night
   (currently €5; children count as guests too).
 - `discountPercent`: percentage discount applied to the nightly price after
   additional-guest fees (currently zero because the adjusted base already
   reflects the Booking.com rate).
-- `additionalDiscountPercent`: extra percentage discount applied to the stay
-  to each nightly rate after the standard discount. It is included in the
+- `additionalDiscountPercent`: extra percentage discount applied to each
+  nightly rate after the standard discount. It is included in the
   displayed direct-booking discount amount, not shown as a separate line.
 - `weeklyDiscountPercent`: percentage discount applied to the stay total when
   the stay is at least `weeklyDiscountMinimumNights` nights.

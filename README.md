@@ -40,7 +40,8 @@ explicitly approved for that change.
   discounts, and surcharges are configured in
   `worker/src/pricing-config.json`. Rates cover the visible booking window
   (the current month plus the next three months); dates with no available rate
-  are left blank. Kavoliuko 14 has no configured rate source.
+  are left blank. Kavoliuko 14 displays rates based on two guests using its
+  own Booking.com source and pricing settings.
 - The property tabs switch between the Smolensko 35 and Kavoliuko 14 calendars;
   Kavoliuko uses warm yellow accents with warm-white available dates.
 - The page starts at the current month and allows navigation through the current month

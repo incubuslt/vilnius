@@ -2,7 +2,7 @@
 
 const properties = new Map([
   ["smolensko-35", { name: "Smolensko 35", pricingSupported: true }],
-  ["kavoliuko-14", { name: "Kavoliuko 14" }]
+  ["kavoliuko-14", { name: "Kavoliuko 14", pricingSupported: true }]
 ]);
 const calendarApiUrl = "https://smolensko-calendar-api.vilnius-mmt.workers.dev/api/calendar";
 const pricesApiUrl = "https://smolensko-calendar-api.vilnius-mmt.workers.dev/api/prices";
@@ -66,7 +66,7 @@ async function loadPrices(propertyId, requestId) {
   try {
     const url = new URL(pricesApiUrl);
     url.searchParams.set("propertyId", propertyId);
-    url.searchParams.set("v", "4");
+    url.searchParams.set("v", "5");
     const response = await fetch(url, { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error(`Price service returned HTTP ${response.status}`);
     const result = await response.json();

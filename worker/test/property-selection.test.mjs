@@ -3,12 +3,12 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-const pricingConfig = JSON.parse(
+const pricingConfigs = JSON.parse(
   await readFile(new URL("../src/pricing-config.json", import.meta.url), "utf8")
 );
 const bundledSource = source.replace(
-  'import pricingConfig from "./pricing-config.json";',
-  `const pricingConfig = ${JSON.stringify(pricingConfig)};`
+  'import pricingConfigs from "./pricing-config.json";',
+  `const pricingConfigs = ${JSON.stringify(pricingConfigs)};`
 );
 const { default: worker } = await import(
   `data:text/javascript;base64,${Buffer.from(bundledSource).toString("base64")}`
@@ -164,9 +164,9 @@ test("price requests return only available positive nightly rates for Smolensko"
   assert.equal(response.status, 200);
   assert.equal(body.propertyId, "smolensko-35");
   assert.equal(body.pricingSupported, true);
-  assert.deepEqual(body.pricingConfig, pricingConfig);
+  assert.deepEqual(body.pricingConfig, pricingConfigs["smolensko-35"]);
   const adjustedStartPrice = Math.round((
-    94 * (1 - pricingConfig.bookingRateAdjustmentPercent / 100) +
+    94 * (1 - pricingConfigs["smolensko-35"].bookingRateAdjustmentPercent / 100) +
     Number.EPSILON
   ) * 100) / 100;
   assert.ok(requests.length >= 2 && requests.length <= 3);
@@ -207,7 +207,18 @@ test("Kavoliuko booking notifications identify the selected apartment", async (t
     adults: 2,
     children: 0,
     message: "",
-    website: ""
+    website: "",
+    priceEstimate: {
+      nights: 1,
+      guests: 2,
+      baseTotal: 100,
+      extraGuestTotal: 0,
+      directBookingDiscountTotal: 0,
+      weeklyDiscountTotal: 0,
+      oneNightSurchargeTotal: 12,
+      additionalDiscountTotal: 20,
+      total: 92
+    }
   };
   const response = await worker.fetch(
     makeRequest("/api/booking", { method: "POST", body: booking }),
@@ -219,10 +230,62 @@ test("Kavoliuko booking notifications identify the selected apartment", async (t
   assert.ok(requestedUrls.every((url) => !url.includes("smolensko.ics")));
   assert.match(telegramMessage, /New booking request — Kavoliuko 14/);
   assert.match(telegramMessage, /Property: Kavoliuko 14/);
-  assert.doesNotMatch(telegramMessage, /Price estimate/);
+  assert.match(telegramMessage, /Price estimate \(1 night · 2 guests\):/);
+  assert.match(telegramMessage, /Booking\.com base rate \(2 guests\): €100/);
+  assert.match(telegramMessage, /Direct booking discount: −€20/);
+  assert.match(telegramMessage, /Estimated stay total: €92/);
+});
+
+test("Kavoliuko price requests use its two-guest Booking.com source", async (t) => {
+  const requests = [];
+  await withMockedFetch(t, async (input, init) => {
+    const url = new URL(input);
+    const payload = JSON.parse(init.body);
+    const { startDate, amountOfDays } = payload.variables.input.searchConfig.searchConfigDate;
+    requests.push({ url, payload, startDate, amountOfDays });
+
+    return new Response(JSON.stringify({
+      data: {
+        availabilityCalendar: {
+          hotelId: 11041395,
+          days: [
+            { checkin: startDate, available: true, avgPriceFormatted: "€\u00a0115" }
+          ]
+        }
+      }
+    }));
+  });
+
+  const response = await worker.fetch(
+    makeRequest("/api/prices?propertyId=kavoliuko-14"),
+    makeEnv()
+  );
+  const body = await response.json();
+  const config = pricingConfigs["kavoliuko-14"];
+  const expectedRate = Math.round((
+    115 * (1 - config.bookingRateAdjustmentPercent / 100) +
+    Number.EPSILON
+  ) * 100) / 100;
+
+  assert.equal(response.status, 200);
+  assert.equal(body.propertyId, "kavoliuko-14");
+  assert.equal(body.pricingSupported, true);
+  assert.deepEqual(body.pricingConfig, config);
+  assert.ok(requests.length >= 2 && requests.length <= 3);
+  assert.ok(requests.every(({ url, payload, amountOfDays }) =>
+    payload.variables.input.searchConfig.nbAdults === 2 &&
+    url.searchParams.get("group_adults") === "2" &&
+    !url.searchParams.has("all_sr_blocks") &&
+    amountOfDays > 0 &&
+    amountOfDays <= 61
+  ));
+  for (const { startDate } of requests) {
+    assert.equal(body.prices[startDate], expectedRate);
+  }
 });
 
 test("Smolensko booking notifications include the itemized price estimate", async (t) => {
+  const pricingConfig = pricingConfigs["smolensko-35"];
   let telegramMessage = "";
   await withMockedFetch(t, async (input, init) => {
     const url = new URL(input);
