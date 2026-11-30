@@ -110,6 +110,9 @@ function isValidPricingConfig(config) {
     Number.isFinite(config.discountPercent) &&
     config.discountPercent >= 0 &&
     config.discountPercent <= 100 &&
+    Number.isFinite(config.additionalDiscountPercent) &&
+    config.additionalDiscountPercent >= 0 &&
+    config.additionalDiscountPercent <= 100 &&
     Number.isFinite(config.weeklyDiscountPercent) &&
     config.weeklyDiscountPercent >= 0 &&
     config.weeklyDiscountPercent <= 100 &&
@@ -204,9 +207,13 @@ function calculateStayPrice(checkin, checkout, guestCount) {
     );
   }
 
-  const total = roundCurrency(
+  const subtotal = roundCurrency(
     discountedNightlyTotal - weeklyDiscountTotal + oneNightSurchargeTotal
   );
+  const additionalDiscountTotal = roundCurrency(
+    subtotal * state.pricingConfig.additionalDiscountPercent / 100
+  );
+  const total = roundCurrency(subtotal - additionalDiscountTotal);
   return {
     nights,
     extraGuests,
@@ -215,6 +222,7 @@ function calculateStayPrice(checkin, checkout, guestCount) {
     standardDiscountTotal,
     weeklyDiscountTotal,
     oneNightSurchargeTotal,
+    additionalDiscountTotal,
     total
   };
 }
@@ -627,6 +635,7 @@ async function submitBooking(event) {
     directBookingDiscountTotal: estimate.standardDiscountTotal,
     weeklyDiscountTotal: estimate.weeklyDiscountTotal,
     oneNightSurchargeTotal: estimate.oneNightSurchargeTotal,
+    additionalDiscountTotal: estimate.additionalDiscountTotal,
     total: estimate.total
   } : null;
   const submitButton = elements.form.querySelector('[type="submit"]');

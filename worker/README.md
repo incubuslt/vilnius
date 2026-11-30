@@ -86,6 +86,9 @@ Edit [`src/pricing-config.json`](./src/pricing-config.json) to set Smolensko
   (currently €5; children count as guests too).
 - `discountPercent`: percentage discount applied to the nightly price after
   additional-guest fees.
+- `additionalDiscountPercent`: extra percentage discount applied to the stay
+  estimate total after weekly discounts and one-night surcharges. It lowers
+  the final total without appearing as a separate line in the price details.
 - `weeklyDiscountPercent`: percentage discount applied to the stay total when
   the stay is at least `weeklyDiscountMinimumNights` nights.
 - `weeklyDiscountMinimumNights`: minimum stay length for the weekly discount

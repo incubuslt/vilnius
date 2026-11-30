@@ -273,6 +273,9 @@ function validatePricingConfig(config) {
     Number.isFinite(config.discountPercent) &&
     config.discountPercent >= 0 &&
     config.discountPercent <= 100 &&
+    Number.isFinite(config.additionalDiscountPercent) &&
+    config.additionalDiscountPercent >= 0 &&
+    config.additionalDiscountPercent <= 100 &&
     Number.isFinite(config.weeklyDiscountPercent) &&
     config.weeklyDiscountPercent >= 0 &&
     config.weeklyDiscountPercent <= 100 &&
@@ -298,6 +301,7 @@ function validatePriceEstimate(estimate, nights, guests) {
     estimate.directBookingDiscountTotal,
     estimate.weeklyDiscountTotal,
     estimate.oneNightSurchargeTotal,
+    estimate.additionalDiscountTotal,
     estimate.total
   ];
   if (!amounts.every((amount) =>
@@ -314,7 +318,12 @@ function validatePriceEstimate(estimate, nights, guests) {
     estimate.oneNightSurchargeTotal +
     Number.EPSILON
   ) * 100) / 100;
-  return Math.abs(estimate.total - expectedTotal) < 0.011;
+  const expectedHiddenDiscount = Math.round((
+    expectedTotal * pricingConfig.additionalDiscountPercent / 100 +
+    Number.EPSILON
+  ) * 100) / 100;
+  return Math.abs(estimate.additionalDiscountTotal - expectedHiddenDiscount) < 0.011 &&
+    Math.abs(estimate.total - (expectedTotal - estimate.additionalDiscountTotal)) < 0.011;
 }
 
 function formatEstimateCurrency(value) {

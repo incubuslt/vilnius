@@ -238,7 +238,11 @@ test("Smolensko booking notifications include the itemized price estimate", asyn
   const oneNightSurchargeTotal = roundCurrency(
     discountedTotal * pricingConfig.oneNightSurchargePercent / 100
   );
-  const total = roundCurrency(discountedTotal + oneNightSurchargeTotal);
+  const subtotal = roundCurrency(discountedTotal + oneNightSurchargeTotal);
+  const additionalDiscountTotal = roundCurrency(
+    subtotal * pricingConfig.additionalDiscountPercent / 100
+  );
+  const total = roundCurrency(subtotal - additionalDiscountTotal);
   const booking = {
     propertyId: "smolensko-35",
     name: "Test Guest",
@@ -257,6 +261,7 @@ test("Smolensko booking notifications include the itemized price estimate", asyn
       directBookingDiscountTotal,
       weeklyDiscountTotal: 0,
       oneNightSurchargeTotal,
+      additionalDiscountTotal,
       total
     }
   };
@@ -280,6 +285,7 @@ test("Smolensko booking notifications include the itemized price estimate", asyn
       new RegExp(`One-night surcharge \\(${pricingConfig.oneNightSurchargePercent}%\\): \\+`)
     );
   }
+  assert.doesNotMatch(telegramMessage, /additional discount/i);
   assert.ok(telegramMessage.endsWith(
     `Estimated stay total: ${new Intl.NumberFormat("en-GB", {
       style: "currency",
@@ -316,6 +322,7 @@ test("booking rejects inconsistent price estimates before fetching calendars", a
           directBookingDiscountTotal: 0,
           weeklyDiscountTotal: 0,
           oneNightSurchargeTotal: 0,
+          additionalDiscountTotal: 0,
           total: 99
         }
       }
