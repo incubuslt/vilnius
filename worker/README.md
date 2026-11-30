@@ -72,7 +72,7 @@ return available Booking.com nightly prices in EUR for their configured base
 guest count for the current month and next three months. The response includes
 `propertyId`, `pricingSupported`, adjusted `prices` (keyed by `YYYY-MM-DD`),
 the selected property's `pricingConfig`, and `updatedAt`. Smolensko 35 rates
-use one base guest; Kavoliuko 14 rates use two. The Worker requests Booking.com
+use one base guest; Kavoliuko 14 rates use one. The Worker requests Booking.com
 in date chunks of at most 61 days; upstream errors return an error response and
 do not affect calendar availability.
 
@@ -83,9 +83,10 @@ to set its calculation rules, then deploy the Worker:
 
 - `baseGuests`: guests covered by the Booking.com base price (currently one).
 - `bookingRateAdjustmentPercent`: reduction applied to Booking.com calendar
-  rates before display. The current adjustment is calibrated so Smolensko 35's
-  Dec 21–23 two-night rate changes from €184 to €154. This fixed adjustment
-  applies to all dates and may not reflect Booking.com's date-specific
+  rates before display. Smolensko 35 is calibrated so its Dec 21–23 two-night
+  rate changes from €184 to €154; Kavoliuko 14 is calibrated so its rate for
+  those dates changes from €214 to €166 for one guest. These fixed adjustments
+  apply to all dates and may not reflect Booking.com's date-specific
   promotions.
 - `additionalGuestPerNightEUR`: added per guest above `baseGuests`, per night
   (currently €5; children count as guests too).

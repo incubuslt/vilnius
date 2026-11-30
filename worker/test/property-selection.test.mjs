@@ -212,12 +212,12 @@ test("Kavoliuko booking notifications identify the selected apartment", async (t
       nights: 1,
       guests: 2,
       baseTotal: 100,
-      extraGuestTotal: 0,
+      extraGuestTotal: 5,
       directBookingDiscountTotal: 0,
       weeklyDiscountTotal: 0,
-      oneNightSurchargeTotal: 12,
-      additionalDiscountTotal: 20,
-      total: 92
+      oneNightSurchargeTotal: 12.6,
+      additionalDiscountTotal: 21,
+      total: 96.6
     }
   };
   const response = await worker.fetch(
@@ -231,12 +231,13 @@ test("Kavoliuko booking notifications identify the selected apartment", async (t
   assert.match(telegramMessage, /New booking request — Kavoliuko 14/);
   assert.match(telegramMessage, /Property: Kavoliuko 14/);
   assert.match(telegramMessage, /Price estimate \(1 night · 2 guests\):/);
-  assert.match(telegramMessage, /Booking\.com base rate \(2 guests\): €100/);
-  assert.match(telegramMessage, /Direct booking discount: −€20/);
-  assert.match(telegramMessage, /Estimated stay total: €92/);
+  assert.match(telegramMessage, /Booking\.com base rate \(1 guest\): €100/);
+  assert.match(telegramMessage, /Extra guests \(1 × €5 × 1 night\): \+€5/);
+  assert.match(telegramMessage, /Direct booking discount: −€21/);
+  assert.match(telegramMessage, /Estimated stay total: €97/);
 });
 
-test("Kavoliuko price requests use its two-guest Booking.com source", async (t) => {
+test("Kavoliuko price requests use its configured one-guest rate", async (t) => {
   const requests = [];
   await withMockedFetch(t, async (input, init) => {
     const url = new URL(input);
@@ -249,7 +250,7 @@ test("Kavoliuko price requests use its two-guest Booking.com source", async (t) 
         availabilityCalendar: {
           hotelId: 11041395,
           days: [
-            { checkin: startDate, available: true, avgPriceFormatted: "€\u00a0115" }
+            { checkin: startDate, available: true, avgPriceFormatted: "€\u00a0107" }
           ]
         }
       }
@@ -263,18 +264,19 @@ test("Kavoliuko price requests use its two-guest Booking.com source", async (t) 
   const body = await response.json();
   const config = pricingConfigs["kavoliuko-14"];
   const expectedRate = Math.round((
-    115 * (1 - config.bookingRateAdjustmentPercent / 100) +
+    107 * (1 - config.bookingRateAdjustmentPercent / 100) +
     Number.EPSILON
   ) * 100) / 100;
 
+  assert.equal(expectedRate, 83);
   assert.equal(response.status, 200);
   assert.equal(body.propertyId, "kavoliuko-14");
   assert.equal(body.pricingSupported, true);
   assert.deepEqual(body.pricingConfig, config);
   assert.ok(requests.length >= 2 && requests.length <= 3);
   assert.ok(requests.every(({ url, payload, amountOfDays }) =>
-    payload.variables.input.searchConfig.nbAdults === 2 &&
-    url.searchParams.get("group_adults") === "2" &&
+    payload.variables.input.searchConfig.nbAdults === 1 &&
+    url.searchParams.get("group_adults") === "1" &&
     !url.searchParams.has("all_sr_blocks") &&
     amountOfDays > 0 &&
     amountOfDays <= 61
