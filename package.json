@@ -1,0 +1,14 @@
+{
+  "name": "mmt-stays",
+  "private": true,
+  "type": "module",
+  "description": "Vilnius apartment availability and booking-request site (static frontend + Cloudflare Worker).",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "serve": "python -m http.server 5500 --bind 127.0.0.1",
+    "check": "node --check script.js && node --check dates.js && node --check pricing.js && node --check worker/src/index.js",
+    "test": "node --test \"test/*.test.mjs\" \"worker/test/*.test.mjs\""
+  }
+}

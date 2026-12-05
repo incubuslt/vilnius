@@ -112,6 +112,7 @@ function parseIcs(icsText) {
 
   for (const event of events) {
     const lines = event.split(/\r?\n/);
+    if (lines.some((line) => /^STATUS:\s*CANCELLED\s*$/i.test(line))) continue;
     const startLine = lines.find((line) => /^DTSTART(?:;[^:]*)?:/i.test(line));
     const endLine = lines.find((line) => /^DTEND(?:;[^:]*)?:/i.test(line));
     const start = getDate(startLine);
@@ -166,15 +167,19 @@ async function getUnavailableDates(env, propertyId) {
   return [...new Set(calendars.flatMap((calendar) => [...calendar]))].sort();
 }
 
-function getPriceDateRange() {
+// The bookable window is the current Vilnius month plus the next three months.
+function getBookingWindow() {
   const [year, month] = dateInVilnius().split("-").map(Number);
   const start = new Date(Date.UTC(year, month - 1, 1));
   const end = new Date(Date.UTC(year, month + 3, 0));
+  const lastCheckin = new Date(end);
+  lastCheckin.setUTCDate(lastCheckin.getUTCDate() - 1);
   return {
     start,
     end,
     startDate: start.toISOString().slice(0, 10),
-    endDate: end.toISOString().slice(0, 10)
+    endDate: end.toISOString().slice(0, 10),
+    lastCheckinDate: lastCheckin.toISOString().slice(0, 10)
   };
 }
 
@@ -187,95 +192,100 @@ function parseBookingPrice(value) {
   return Number.isFinite(price) && price > 0 ? price : null;
 }
 
+async function fetchPriceChunk(source, pricingConfig, chunkStart, amountOfDays) {
+  const nextDay = new Date(`${chunkStart}T00:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+
+  const url = new URL("https://www.booking.com/dml/graphql");
+  url.searchParams.set("dest_id", source.destinationId);
+  url.searchParams.set("dest_type", "city");
+  url.searchParams.set("group_adults", String(pricingConfig.baseGuests));
+  url.searchParams.set("no_rooms", "1");
+  url.searchParams.set("group_children", "0");
+  if (source.blockId) {
+    url.searchParams.set("all_sr_blocks", source.blockId);
+    url.searchParams.set("highlighted_blocks", source.blockId);
+    url.searchParams.set("matching_block_id", source.blockId);
+  }
+  url.searchParams.set("checkin", chunkStart);
+  url.searchParams.set("checkout", nextDay.toISOString().slice(0, 10));
+  url.searchParams.set("lang", "en-gb");
+  url.searchParams.set("selected_currency", "EUR");
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Origin: "https://www.booking.com",
+      Referer: "https://www.booking.com/"
+    },
+    body: JSON.stringify({
+      operationName: "AvailabilityCalendar",
+      variables: {
+        input: {
+          travelPurpose: 2,
+          pagenameDetails: { countryCode: "lt", pagename: source.pagename },
+          searchConfig: {
+            searchConfigDate: { startDate: chunkStart, amountOfDays },
+            nbAdults: pricingConfig.baseGuests,
+            nbRooms: 1,
+            nbChildren: 0,
+            childrenAges: []
+          }
+        }
+      },
+      extensions: {
+        persistedQuery: { version: 1, sha256Hash: BOOKING_PRICE_QUERY_HASH }
+      }
+    }),
+    signal: AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error(`Booking.com returned HTTP ${response.status}`);
+
+  const result = await response.json();
+  const calendar = result?.data?.availabilityCalendar;
+  if (calendar?.hotelId !== source.hotelId || !Array.isArray(calendar.days)) {
+    throw new Error("Booking.com returned invalid price data");
+  }
+  return calendar.days;
+}
+
 async function getBookingPrices(propertyId) {
   const source = BOOKING_PRICE_SOURCES[propertyId];
   const pricingConfig = PRICING_CONFIGS[propertyId];
   if (!source || !pricingConfig) return {};
 
-  const { start, end, startDate, endDate } = getPriceDateRange();
-  const prices = {};
-  const cursor = new Date(start);
-
-  while (cursor <= end) {
-    const chunkStart = cursor.toISOString().slice(0, 10);
+  const { start, end, startDate, endDate } = getBookingWindow();
+  const chunks = [];
+  for (const cursor = new Date(start); cursor <= end;) {
     const remainingDays = Math.floor((end - cursor) / 86400000) + 1;
     const amountOfDays = Math.min(BOOKING_PRICE_DAYS_PER_REQUEST, remainingDays);
-    const nextDay = new Date(cursor);
-    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-
-    const url = new URL("https://www.booking.com/dml/graphql");
-    url.searchParams.set("dest_id", source.destinationId);
-    url.searchParams.set("dest_type", "city");
-    url.searchParams.set("group_adults", String(pricingConfig.baseGuests));
-    url.searchParams.set("no_rooms", "1");
-    url.searchParams.set("group_children", "0");
-    if (source.blockId) {
-      url.searchParams.set("all_sr_blocks", source.blockId);
-      url.searchParams.set("highlighted_blocks", source.blockId);
-      url.searchParams.set("matching_block_id", source.blockId);
-    }
-    url.searchParams.set("checkin", chunkStart);
-    url.searchParams.set("checkout", nextDay.toISOString().slice(0, 10));
-    url.searchParams.set("lang", "en-gb");
-    url.searchParams.set("selected_currency", "EUR");
-
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        Origin: "https://www.booking.com",
-        Referer: "https://www.booking.com/"
-      },
-      body: JSON.stringify({
-        operationName: "AvailabilityCalendar",
-        variables: {
-          input: {
-            travelPurpose: 2,
-            pagenameDetails: { countryCode: "lt", pagename: source.pagename },
-            searchConfig: {
-              searchConfigDate: { startDate: chunkStart, amountOfDays },
-              nbAdults: pricingConfig.baseGuests,
-              nbRooms: 1,
-              nbChildren: 0,
-              childrenAges: []
-            }
-          }
-        },
-        extensions: {
-          persistedQuery: { version: 1, sha256Hash: BOOKING_PRICE_QUERY_HASH }
-        }
-      }),
-      signal: AbortSignal.timeout(15000)
-    });
-    if (!response.ok) throw new Error(`Booking.com returned HTTP ${response.status}`);
-
-    const result = await response.json();
-    const calendar = result?.data?.availabilityCalendar;
-    if (calendar?.hotelId !== source.hotelId || !Array.isArray(calendar.days)) {
-      throw new Error("Booking.com returned invalid price data");
-    }
-
-    for (const day of calendar.days) {
-      if (day.available !== true ||
-          typeof day.checkin !== "string" ||
-          day.checkin < startDate ||
-          day.checkin > endDate) {
-        continue;
-      }
-
-      const price = parseBookingPrice(day.avgPriceFormatted);
-      if (price !== null) {
-        prices[day.checkin] = Math.round((
-          price * (1 - pricingConfig.bookingRateAdjustmentPercent / 100) +
-          Number.EPSILON
-        ) * 100) / 100;
-      }
-    }
-
+    chunks.push({ chunkStart: cursor.toISOString().slice(0, 10), amountOfDays });
     cursor.setUTCDate(cursor.getUTCDate() + amountOfDays);
   }
 
+  const chunkDays = await Promise.all(chunks.map(({ chunkStart, amountOfDays }) =>
+    fetchPriceChunk(source, pricingConfig, chunkStart, amountOfDays)
+  ));
+
+  const prices = {};
+  for (const day of chunkDays.flat()) {
+    if (day.available !== true ||
+        typeof day.checkin !== "string" ||
+        day.checkin < startDate ||
+        day.checkin > endDate) {
+      continue;
+    }
+
+    const price = parseBookingPrice(day.avgPriceFormatted);
+    if (price !== null) {
+      prices[day.checkin] = Math.round((
+        price * (1 - pricingConfig.bookingRateAdjustmentPercent / 100) +
+        Number.EPSILON
+      ) * 100) / 100;
+    }
+  }
   return prices;
 }
 
@@ -487,6 +497,10 @@ async function submitBooking(request, env, origin) {
   if (checkin < dateInVilnius()) {
     return bookingResponse({ error: "Check-in date must not be in the past." }, 400, origin);
   }
+  const bookingWindow = getBookingWindow();
+  if (checkin > bookingWindow.lastCheckinDate || checkout > bookingWindow.endDate) {
+    return bookingResponse({ error: "Those dates are outside the booking window. Please choose earlier dates." }, 400, origin);
+  }
 
   const nights = (Date.parse(`${checkout}T00:00:00Z`) -
     Date.parse(`${checkin}T00:00:00Z`)) / 86400000;
@@ -573,9 +587,11 @@ export default {
       }
       return submitBooking(request, env, origin);
     }
-    if ((url.pathname === "/api/calendar" || url.pathname === "/api/prices") &&
-        request.method !== "GET") {
+    if (request.method !== "GET") {
       return jsonResponse({ error: "Method not allowed" }, 405, origin);
+    }
+    if (url.pathname === "/api/booking") {
+      return jsonResponse({ error: "Use POST to send a booking request." }, 405, origin);
     }
 
     const propertyId = url.searchParams.get("propertyId") || "smolensko-35";

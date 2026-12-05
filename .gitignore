@@ -1,2 +1,4 @@
 .wrangler/
 .playwright-mcp/
+node_modules/
+.dev.vars

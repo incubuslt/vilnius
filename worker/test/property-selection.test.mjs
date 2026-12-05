@@ -51,6 +51,20 @@ function makeRequest(path, { method = "GET", body, origin = "https://mmt.lt" } =
   });
 }
 
+function futureDate(daysAhead) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Vilnius",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  const date = new Date(Date.UTC(values.year, values.month - 1, Number(values.day) + daysAhead));
+  return date.toISOString().slice(0, 10);
+}
+
+const compactDate = (date) => date.replaceAll("-", "");
+
 async function withMockedFetch(t, mockFetch) {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = mockFetch;
@@ -91,12 +105,13 @@ test("calendar requests use only the selected property's two feeds", async (t) =
 });
 
 test("a blocked first night can be used as checkout but not check-in", async (t) => {
+  const blockedStart = futureDate(20);
   await withMockedFetch(t, async (input, init) => {
     const url = new URL(input);
     if (url.hostname === "api.telegram.org") {
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
-    return new Response(makeCalendar("20990110", "20990112"));
+    return new Response(makeCalendar(compactDate(blockedStart), compactDate(futureDate(22))));
   });
 
   const baseBooking = {
@@ -113,7 +128,7 @@ test("a blocked first night can be used as checkout but not check-in", async (t)
   const blockedCheckin = await worker.fetch(
     makeRequest("/api/booking", {
       method: "POST",
-      body: { ...baseBooking, checkin: "2099-01-10", checkout: "2099-01-11" }
+      body: { ...baseBooking, checkin: blockedStart, checkout: futureDate(21) }
     }),
     makeEnv()
   );
@@ -122,11 +137,63 @@ test("a blocked first night can be used as checkout but not check-in", async (t)
   const blockedCheckout = await worker.fetch(
     makeRequest("/api/booking", {
       method: "POST",
-      body: { ...baseBooking, checkin: "2099-01-09", checkout: "2099-01-10" }
+      body: { ...baseBooking, checkin: futureDate(19), checkout: blockedStart }
     }),
     makeEnv()
   );
   assert.equal(blockedCheckout.status, 200, await blockedCheckout.clone().text());
+});
+
+test("booking rejects dates outside the booking window without fetching feeds", async (t) => {
+  let fetchCount = 0;
+  await withMockedFetch(t, async () => {
+    fetchCount += 1;
+    throw new Error("Unexpected external request");
+  });
+
+  const baseBooking = {
+    propertyId: "smolensko-35",
+    name: "Test Guest",
+    email: "guest@example.com",
+    phone: "+37060000000",
+    adults: 1,
+    children: 0
+  };
+  for (const [checkin, checkout] of [
+    ["2099-01-01", "2099-01-02"],
+    [futureDate(-1), futureDate(1)]
+  ]) {
+    const response = await worker.fetch(
+      makeRequest("/api/booking", { method: "POST", body: { ...baseBooking, checkin, checkout } }),
+      makeEnv()
+    );
+    assert.equal(response.status, 400);
+  }
+  assert.equal(fetchCount, 0);
+});
+
+test("GET /api/booking is not served as a calendar request", async (t) => {
+  await withMockedFetch(t, async () => {
+    throw new Error("Unexpected external request");
+  });
+  const response = await worker.fetch(makeRequest("/api/booking"), makeEnv());
+  assert.equal(response.status, 405);
+});
+
+test("cancelled iCal events do not block dates", async (t) => {
+  const start = compactDate(futureDate(5));
+  const end = compactDate(futureDate(7));
+  await withMockedFetch(t, async () => new Response([
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "STATUS:CANCELLED",
+    `DTSTART;VALUE=DATE:${start}`,
+    `DTEND;VALUE=DATE:${end}`,
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n")));
+  const response = await worker.fetch(makeRequest("/api/calendar"), makeEnv());
+  assert.deepEqual((await response.json()).unavailableDates, []);
 });
 
 test("price requests return only available positive nightly rates for Smolensko", async (t) => {
@@ -202,8 +269,8 @@ test("Kavoliuko booking notifications identify the selected apartment", async (t
     name: "Test Guest",
     email: "guest@example.com",
     phone: "+37060000000",
-    checkin: "2099-01-01",
-    checkout: "2099-01-02",
+    checkin: futureDate(30),
+    checkout: futureDate(31),
     adults: 2,
     children: 0,
     message: "",
@@ -317,8 +384,8 @@ test("Smolensko booking notifications include the itemized price estimate", asyn
     name: "Test Guest",
     email: "guest@example.com",
     phone: "+37060000000",
-    checkin: "2099-01-01",
-    checkout: "2099-01-02",
+    checkin: futureDate(30),
+    checkout: futureDate(31),
     adults: 1,
     children: 0,
     message: "",
@@ -375,8 +442,8 @@ test("booking rejects inconsistent price estimates before fetching calendars", a
         name: "Test Guest",
         email: "guest@example.com",
         phone: "+37060000000",
-        checkin: "2099-01-01",
-        checkout: "2099-01-02",
+        checkin: futureDate(30),
+        checkout: futureDate(31),
         adults: 1,
         children: 0,
         priceEstimate: {

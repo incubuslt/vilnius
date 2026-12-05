@@ -6,9 +6,14 @@ GitHub Pages.
 
 ## Project files
 
-- `index.html` — property tabs, calendar, and guest booking-request form.
-- `styles.css` — responsive layout and calendar/form styling.
-- `script.js` — calendar rendering, date selection, client-side validation, and API calls.
+- `index.html` — page header, property tabs, calendar, and guest booking-request form.
+- `styles.css` — responsive layout, theme variables per property, and calendar/form styling.
+- `script.js` — ES module for calendar rendering, date selection, form validation, and API calls.
+- `dates.js` — pure date helpers (Vilnius "today", booking window, night-conflict checks).
+- `pricing.js` — pure price-estimate maths and pricing-config validation.
+- `test/` — unit tests for `dates.js` and `pricing.js`.
+- `package.json` — scripts only (no dependencies): `serve`, `check`, `test`.
+- `.github/workflows/checks.yml` — runs `npm run check` and `npm test` on pushes and pull requests.
 - `worker/src/index.js` — Cloudflare Worker for iCal availability and Telegram notifications.
 - `worker/src/pricing-config.json` — editable guest fees and stay discounts/surcharges.
 - `worker/wrangler.toml` — Worker name, entry point, runtime date, and rate-limit binding.
@@ -43,13 +48,17 @@ explicitly approved for that change.
   are left blank. Kavoliuko 14 displays rates based on one guest using its
   own Booking.com source and pricing settings.
 - The property tabs switch between the Smolensko 35 and Kavoliuko 14 calendars;
-  Kavoliuko uses warm yellow accents with warm-white available dates.
+  Kavoliuko uses warm yellow accents with warm-white available dates. The selected
+  apartment is mirrored in the URL (`?property=kavoliuko-14`) so each can be linked directly.
+- "Today", the booking window, and past-date checks use the Europe/Vilnius calendar day
+  (the same rule as the Worker), not the visitor's local time zone.
 - The page starts at the current month and allows navigation through the current month
   plus the next three full calendar months.
 - Check-in must be before the final day of the booking window; the last day is
   available for check-out only. The client also checks selected ranges against
-  unavailable nights.
-- Date fields, guest counts, and message length are validated in the browser.
+  unavailable nights. The Worker enforces the same window independently.
+- Date fields, guest counts, and message length are validated in the browser. Typing an
+  invalid date in the form reverts the field to the calendar selection with an explanation.
 - The booking form requests full name, email, internationally formatted phone,
   adults, children aged 16 and under, dates, and an optional message.
 - Adult count must be 1–4. The child selector allows at most `4 - adults`
@@ -61,9 +70,8 @@ explicitly approved for that change.
   valid request to Telegram.
 - No email sending, admin approval workflow, or payment processing exists.
 
-The booking-window limit is currently enforced by the frontend. The Worker independently
-validates dates, past check-in, guest counts, and fresh calendar availability, but does
-not currently enforce the same three-month booking-window limit.
+The booking-window limit is enforced by both the frontend and the Worker. The Worker also
+validates dates, past check-in, guest counts, and fresh calendar availability.
 
 ## Security and operational notes
 
@@ -80,30 +88,32 @@ not currently enforce the same three-month booking-window limit.
   are checked against freshly fetched calendars before Telegram delivery.
 - Availability errors fail closed: the Worker does not treat provider failures as
   open dates.
-- Current frontend assets use `?v=` cache-busting query parameters. Increment them
-  when necessary if GitHub Pages serves stale assets.
+- `styles.css` and `script.js` are loaded with `?v=` cache-busting query parameters in
+  `index.html`. Increment them when GitHub Pages serves stale assets. The helper modules
+  (`dates.js`, `pricing.js`) are imported without a version, so after changing them also
+  bump the `script.js` version and expect up to ~10 minutes of CDN caching.
 
 ## Local development and checks
 
 No build step or frontend dependencies are required. Run a static server from the
-repository root, for example:
+repository root:
 
 ```powershell
-python -m http.server 5500
+npm.cmd run serve
 ```
 
 Open <http://127.0.0.1:5500>. The page calls the live Worker for calendar availability.
 Do not submit a real booking as a local smoke test; successful submission sends a real
 Telegram notification.
 
-Syntax checks:
+Checks (Node 20+, no installs needed):
 
 ```powershell
-node --check script.js
-node --check worker/src/index.js
+npm.cmd run check   # syntax-check all JavaScript
+npm.cmd test        # unit tests for dates.js, pricing.js and the Worker
 ```
 
-There is no configured automated test suite or package manifest at present.
+The same commands run in GitHub Actions on every push and pull request.
 
 ## Property API mapping
 

@@ -3,12 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f8f6">
-  <meta name="description" content="A comfortable, thoughtfully equipped apartment in Vilnius. Check dates and send a direct booking request.">
+  <meta name="theme-color" content="#f7f8f5">
+  <meta name="description" content="Comfortable apartments in Vilnius. Check live availability, see your price and send a direct booking request.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MMT Stays | Apartments in Vilnius">
+  <meta property="og:description" content="Check live availability and send a direct booking request for our Vilnius apartments.">
+  <meta property="og:url" content="https://mmt.lt/">
+  <link rel="canonical" href="https://mmt.lt/">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23237a59'/%3E%3Cpath d='M7 23V10l9 7 9-7v13' fill='none' stroke='white' stroke-width='3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://smolensko-calendar-api.vilnius-mmt.workers.dev">
   <title>Smolensko 35 | Stay in Vilnius</title>
-  <link rel="stylesheet" href="styles.css?v=21">
+  <link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
+  <header class="site-header wrap">
+    <p class="brand"><span class="brand-mark" aria-hidden="true">M</span> MMT Stays</p>
+    <h1>Apartments in Vilnius</h1>
+    <p class="lead">Check live availability, see your price and send a direct booking request to the host.</p>
+    <ul class="highlights" aria-label="Booking highlights">
+      <li>No payment needed to request</li>
+      <li>Up to 4 guests</li>
+      <li>Direct-booking discount</li>
+    </ul>
+  </header>
+
+  <noscript>
+    <p class="noscript wrap">This page needs JavaScript to show availability and send booking requests.</p>
+  </noscript>
+
   <main>
     <section class="section wrap" id="availability" aria-label="Apartment availability and booking">
       <div class="property-tabs" role="tablist" aria-label="Choose an apartment">
@@ -22,7 +44,7 @@
       <div class="booking-layout" id="booking-panel" role="tabpanel" aria-labelledby="smolensko-35-tab" tabindex="0">
         <section class="panel calendar-panel" aria-labelledby="calendar-heading">
           <div class="calendar-top">
-            <h3 id="calendar-heading">Smolensko 35 availability</h3>
+            <h2 id="calendar-heading">Smolensko 35 availability</h2>
             <div class="month-controls">
               <button class="icon-button" id="previous-month" type="button" aria-label="Previous month">‹</button>
               <span class="month-title" id="month-title" aria-live="polite"></span>
@@ -30,6 +52,7 @@
             </div>
           </div>
           <p class="calendar-status" id="calendar-status" role="status" aria-live="polite">Loading calendar availability…</p>
+          <button class="text-button" id="retry-calendar" type="button" hidden>Try again</button>
           <p class="calendar-price-note" id="calendar-price-note" hidden></p>
           <div class="weekdays" aria-hidden="true">
             <span class="weekday">Mon</span><span class="weekday">Tue</span><span class="weekday">Wed</span>
@@ -37,9 +60,10 @@
           </div>
           <div class="calendar-days" id="calendar-days" role="group" aria-label="Select your check-in and check-out dates"></div>
           <div class="calendar-legend" aria-label="Calendar key">
-            <span class="legend-item"><i class="legend-swatch"></i> Available</span>
-            <span class="legend-item"><i class="legend-swatch red"></i> Booked</span>
-            <span class="legend-item"><i class="legend-swatch gray"></i> Past / outside window / loading</span>
+            <span class="legend-item"><i class="legend-swatch available"></i> Available</span>
+            <span class="legend-item"><i class="legend-swatch selected"></i> Selected</span>
+            <span class="legend-item"><i class="legend-swatch booked"></i> Booked</span>
+            <span class="legend-item"><i class="legend-swatch unavailable"></i> Past / not open yet</span>
           </div>
           <div class="selected-dates">
             <div class="date-summary"><small>Check-in</small><strong id="checkin-summary">Select a date</strong></div>
@@ -53,10 +77,11 @@
               <div class="price-details" id="price-details"></div>
             </div>
           </div>
+          <button class="text-button" id="clear-dates" type="button" hidden>Clear dates</button>
         </section>
 
         <form class="panel form-panel" id="booking-form">
-          <h3>Send a booking request</h3>
+          <h2>Send a booking request</h2>
           <p>Up to 4 guests total. No payment is needed now.</p>
           <div class="form-grid">
             <div class="honeypot" aria-hidden="true">
@@ -65,7 +90,7 @@
             </div>
             <div class="field full">
               <label for="guest-name">Full name</label>
-              <input id="guest-name" name="name" autocomplete="name" placeholder="Your full name" required>
+              <input id="guest-name" name="name" autocomplete="name" placeholder="Your full name" maxlength="100" required>
             </div>
             <div class="guest-fields">
               <div class="field">
@@ -90,11 +115,11 @@
             </div>
             <div class="field">
               <label for="guest-email">Email</label>
-              <input id="guest-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+              <input id="guest-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required>
             </div>
             <div class="field">
               <label for="guest-phone">Phone</label>
-              <input id="guest-phone" name="phone" type="tel" autocomplete="tel" placeholder="Include country code" required>
+              <input id="guest-phone" name="phone" type="tel" autocomplete="tel" placeholder="+370 600 00000" maxlength="40" minlength="5" required>
             </div>
             <div class="field">
               <label for="checkin-input">Check-in</label>
@@ -105,20 +130,23 @@
               <input id="checkout-input" name="checkout" type="date" required>
             </div>
             <div class="field full">
-              <label for="guest-message">Message <span style="font-weight:400;color:#7a8580">(optional)</span></label>
+              <label for="guest-message">Message <span class="optional">(optional)</span></label>
               <textarea id="guest-message" name="message" maxlength="300" placeholder="Tell us anything we should know about your stay…"></textarea>
               <small class="character-count" id="message-character-count">0 / 300</small>
             </div>
           </div>
-          <button class="button form-submit" type="submit">Request to book<span id="booking-submit-price"></span> <span aria-hidden="true">→</span></button>
-          <p class="form-note">Your request is sent securely to the host via Telegram.</p>
+          <button class="button form-submit" id="submit-button" type="submit">Request to book<span id="booking-submit-price"></span> <span aria-hidden="true">→</span></button>
+          <p class="form-note">Your request is sent securely to the host via Telegram. It is not a confirmed reservation until the host replies.</p>
           <div class="form-feedback" id="form-feedback" role="status"></div>
         </form>
       </div>
     </section>
-
   </main>
 
-  <script src="script.js?v=20" defer></script>
+  <footer class="site-footer wrap">
+    <p>Availability is synced from Booking.com and Airbnb calendars. Prices are estimates for the selected dates and guests.</p>
+  </footer>
+
+  <script type="module" src="script.js?v=22"></script>
 </body>
 </html>

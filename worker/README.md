@@ -63,7 +63,8 @@ property's `unavailableDates` (sorted `YYYY-MM-DD` strings), `propertyId`, and
 `updatedAt`. If omitted, `propertyId` defaults to `smolensko-35` for
 compatibility. The response is cached for five minutes. Both selected feeds
 must load and parse successfully; on provider failure the Worker returns an
-error rather than assuming dates are available.
+error rather than assuming dates are available. iCal events marked
+`STATUS:CANCELLED` are ignored.
 
 ### `GET /api/prices`
 
@@ -73,8 +74,8 @@ guest count for the current month and next three months. The response includes
 `propertyId`, `pricingSupported`, adjusted `prices` (keyed by `YYYY-MM-DD`),
 the selected property's `pricingConfig`, and `updatedAt`. Smolensko 35 rates
 use one base guest; Kavoliuko 14 rates use one. The Worker requests Booking.com
-in date chunks of at most 61 days; upstream errors return an error response and
-do not affect calendar availability.
+in date chunks of at most 61 days, fetched in parallel; upstream errors return an
+error response and do not affect calendar availability.
 
 ### Pricing configuration
 
@@ -118,7 +119,9 @@ The Worker accepts either `adults` or legacy `guests`; missing `children`
 defaults to zero.
 
 The Worker validates guest details, dates, a maximum of four guests total, and
-the 300-character optional-message limit. It re-fetches both iCal feeds before
+the 300-character optional-message limit. It rejects check-ins in the past and stays
+outside the booking window (the current Vilnius month plus the next three; the last
+day is check-out only). It re-fetches both iCal feeds before
 accepting the request, then sends a Telegram message identifying the selected
 property and containing adult, child, and total guest counts. For Smolensko,
 the frontend also sends an optional price estimate; the Worker validates its
@@ -129,11 +132,8 @@ is not an approval or booking confirmation.
 
 Booking requests are limited to three per IP per minute using the
 `BOOKING_RATE_LIMITER` binding in `wrangler.toml`. A hidden honeypot field is
-also checked. Booking responses are not cached.
-
-The current three-month selection window is enforced by the frontend, not the
-Worker. If API clients should also be restricted to that window, add and test a
-matching server-side rule before relying on it as a security/business rule.
+also checked. Booking responses are not cached. `GET /api/booking` returns
+`405`; only `POST` is accepted.
 
 ## CORS origins
 
